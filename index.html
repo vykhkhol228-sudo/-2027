@@ -1,137 +1,227 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>МАКС — история мессенджера</title>
-    <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Тап-Мастер</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center;
+    color: #fff; overflow: hidden;
+  }
+  h1 { margin-top: 15px; font-size: 32px; color: #ffd93d; text-shadow: 2px 2px 8px rgba(0,0,0,.5); }
+  .hud {
+    display: flex; gap: 25px; margin: 12px 0;
+    font-size: 20px; font-weight: bold;
+  }
+  .hud span { background: rgba(255,255,255,.1); padding: 8px 18px; border-radius: 12px; }
+  #combo { color: #ff6b6b; transition: transform .1s; }
+  #playfield {
+    position: relative; width: min(90vw, 500px); height: min(60vh, 420px);
+    background: rgba(255,255,255,.07); border-radius: 20px;
+    border: 3px solid rgba(255,255,255,.2); overflow: hidden;
+  }
+  .target {
+    position: absolute; width: 70px; height: 70px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #ffd93d, #f0932b);
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    font-size: 34px; box-shadow: 0 0 20px rgba(255,217,61,.7);
+    animation: pop .25s ease;
+    transition: transform .1s;
+  }
+  .target:active { transform: scale(.85); }
+  .target.gold { background: radial-gradient(circle at 35% 35%, #fff, #f5cd47); box-shadow: 0 0 28px rgba(255,255,255,.9); }
+  .target.bomb { background: radial-gradient(circle at 35% 35%, #666, #222); box-shadow: 0 0 20px rgba(0,0,0,.8); }
+  @keyframes pop { from { transform: scale(0); } to { transform: scale(1); } }
+  .float-score {
+    position: absolute; font-weight: bold; font-size: 24px; pointer-events: none;
+    animation: floatUp .8s ease forwards; color: #7bed9f;
+    text-shadow: 1px 1px 3px rgba(0,0,0,.6);
+  }
+  .float-score.bad { color: #ff6b6b; }
+  @keyframes floatUp {
+    from { opacity: 1; transform: translateY(0); }
+    to   { opacity: 0; transform: translateY(-60px); }
+  }
+  .miss { position: absolute; width: 100%; height: 100%; cursor: crosshair; }
+  .overlay {
+    position: absolute; inset: 0; background: rgba(0,0,0,.75);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    border-radius: 17px; text-align: center; gap: 12px; padding: 20px; z-index: 5;
+  }
+  .overlay h2 { font-size: 34px; color: #ffd93d; }
+  .overlay p { font-size: 18px; }
+  button {
+    font-size: 20px; font-weight: bold; padding: 12px 40px;
+    border: none; border-radius: 30px; cursor: pointer;
+    background: linear-gradient(135deg, #ff6b6b, #ee5253); color: #fff;
+    transition: transform .15s;
+  }
+  button:hover { transform: scale(1.08); }
+  .timebar { width: min(90vw, 500px); height: 14px; background: rgba(255,255,255,.15); border-radius: 7px; margin-bottom: 10px; overflow: hidden; }
+  #timefill { height: 100%; width: 100%; background: linear-gradient(90deg, #7bed9f, #ffd93d); border-radius: 7px; transition: width .1s linear; }
+  .rec { font-size: 14px; opacity: .7; margin: 6px 0; }
+</style>
 </head>
 <body>
-    <header class="header">
-        <div class="logo">МАКС<span class="logo-dot">.</span></div>
-        <nav class="nav">
-            <a href="index.html" class="nav-link active">МАКС</a>
-            <a href="about.html" class="nav-link">Обо мне</a>
-        </nav>
-    </header>
+  <h1>🐾 Тап-Мастер</h1>
+  <div class="timebar"><div id="timefill"></div></div>
+  <div class="hud">
+    <span>Очки: <span id="score">0</span></span>
+    <span id="combo">Комбо ×1</span>
+    <span>Время: <span id="time">30</span>с</span>
+  </div>
+  <div id="playfield">
+    <div class="overlay" id="startScreen">
+      <h2>Тап-Мастер!</h2>
+      <p>Тапай по мишеням, набирай очки.<br>
+      🟡 Обычная мишень — +10 очков<br>
+      ⭐ Золотая — +50 очков<br>
+      💣 Бомба — минус 100 и сброс комбо!<br>
+      Промах тоже отнимает 20 очков.</p>
+      <button id="startBtn">Играть!</button>
+      <div class="rec" id="recStart"></div>
+    </div>
+    <div class="overlay" id="endScreen" style="display:none">
+      <h2>Время вышло!</h2>
+      <p id="finalText"></p>
+      <button id="againBtn">Ещё раз!</button>
+    </div>
+  </div>
+  <div class="rec" id="recEnd"></div>
 
-    <main>
-        <section class="hero">
-            <h1>Мессенджер <span class="accent">МАКС</span></h1>
-            <p class="hero-sub">Как был создан российский мессенджер, зачем он нужен и самые интересные факты о нём</p>
-        </section>
+<script>
+const playfield = document.getElementById('playfield');
+const scoreEl = document.getElementById('score');
+const comboEl = document.getElementById('combo');
+const timeEl = document.getElementById('time');
+const timefill = document.getElementById('timefill');
+const startScreen = document.getElementById('startScreen');
+const endScreen = document.getElementById('endScreen');
+const finalText = document.getElementById('finalText');
+const recStart = document.getElementById('recStart');
+const recEnd = document.getElementById('recEnd');
 
-        <section class="section">
-            <h2>Зачем создали МАКС</h2>
-            <p>Идея сделать свой национальный мессенджер появилась в России ещё давно, но настоящий толчок дала 
-               политика импортозамещения: после блокировки Telegram в 2018 году стало понятно, что стране нужен 
-               свой сервис, который будет работать всегда и везде.</p>
-            <p>Ещё одна причина — закон № 41-ФЗ. Он запретил использовать иностранные мессенджеры (WhatsApp, 
-               Telegram и другие) для рабочих переписок в госструктурах, банках и госкомпаниях. Бизнесу и власти 
-               понадобилось приложение, которое можно использовать официально, а обычным людям — удобный сервис, 
-               где всё в одном месте: чаты, переводы денег, госуслуги и документы.</p>
-        </section>
+const GAME_TIME = 30;
+const SPAWN_MS = 900;
+const TARGET_LIFE = 1600;
 
-        <section class="section">
-            <h2>Как МАКС был создан</h2>
-            <div class="timeline">
-                <div class="timeline-item">
-                    <div class="timeline-year">2017</div>
-                    <div class="timeline-text">Компания VK выпускает мессенджер «ТамТам» — первую попытку сделать 
-                        аналог Telegram. Проект не стал популярным.</div>
-                </div>
-                <div class="timeline-item">
-                    <div class="timeline-year">2022</div>
-                    <div class="timeline-text">Выходит «VK Мессенджер», но пользователей у него мало. Решают 
-                        создать новый продукт с нуля.</div>
-                </div>
-                <div class="timeline-item">
-                    <div class="timeline-year">2024</div>
-                    <div class="timeline-text">4 сентября специально для проекта создают компанию 
-                        «Коммуникационная платформа» — дочку VK. Начинается разработка МАКСа.</div>
-                </div>
-                <div class="timeline-item">
-                    <div class="timeline-year">2025</div>
-                    <div class="timeline-text">25 марта VK объявляет о запуске Max — «аналога WeChat». Уже 26 марта 
-                        бета-версия появляется в App Store, Google Play и RuStore.</div>
-                </div>
-                <div class="timeline-item">
-                    <div class="timeline-year">2025</div>
-                    <div class="timeline-text">Летом МАКС включают в реестр российского ПО. С 1 сентября его 
-                        обязательно ставят на все телефоны, которые продают в России.</div>
-                </div>
-                <div class="timeline-item">
-                    <div class="timeline-year">2026</div>
-                    <div class="timeline-text">У МАКСа уже больше 100 миллионов пользователей, и он официально 
-                        становится ещё и социальной сетью.</div>
-                </div>
-            </div>
-        </section>
+let score = 0, combo = 1, timeLeft = GAME_TIME, playing = false;
+let spawnTimer = null, gameTimer = null;
+let record = +(localStorage.getItem('tapMasterRecord') || 0);
+showRecord();
 
-        <section class="section">
-            <h2>Почему образцом стал WeChat?</h2>
-            <p>Ориентиром стал не WhatsApp, а китайский WeChat — «суперапп». Это одно приложение, где сразу есть 
-               переписка, платежи, госуслуги и тысячи мини-программ. Такие национальные платформы уже работают в 
-               Японии (LINE), Южной Корее (KakaoTalk) и Вьетнаме (Zalo). МАКС должен стать таким же: общение, 
-               переводы денег, запись к врачу и электронная подпись — всё внутри.</p>
-        </section>
+function showRecord() {
+  const txt = record ? '🏆 Рекорд: ' + record : 'Рекорда пока нет — стань первым!';
+  recStart.textContent = txt;
+  recEnd.textContent = txt;
+}
 
-        <section class="section">
-            <h2>Интересные факты о МАКСе</h2>
-            <div class="facts-grid">
-                <article class="fact-card">
-                    <div class="fact-number">01</div>
-                    <h3>Название — от слова «максимум»</h3>
-                    <p>MAX — это сокращение от английского maximum. В приложении «максимум» возможностей.</p>
-                </article>
-                <article class="fact-card">
-                    <div class="fact-number">02</div>
-                    <h3>В основе — «ТамТам»</h3>
-                    <p>МАКС очень похож на мессенджер «ТамТам» от VK 2017 года: его сделали на его наработках, 
-                       но сильно переработали.</p>
-                </article>
-                <article class="fact-card">
-                    <div class="fact-number">03</div>
-                    <h3>Файлы до 4 ГБ</h3>
-                    <p>Больше, чем в Telegram (2 ГБ) и намного больше, чем в WhatsApp (100–200 МБ). Причём без 
-                       сжатия и без платной подписки.</p>
-                </article>
-                <article class="fact-card">
-                    <div class="fact-number">04</div>
-                    <h3>Встроенный ИИ</h3>
-                    <p>Внутри чатов есть бесплатный GigaChat от Сбера: он пишет тексты, рисует картинки и 
-                       пересказывает видео и статьи по ссылке.</p>
-                </article>
-                <article class="fact-card">
-                    <div class="fact-number">05</div>
-                    <h3>Цифровой ID</h3>
-                    <p>В приложении можно сделать электронный документ из данных «Госуслуг» — в виде QR-кода, 
-                       который меняется каждые несколько секунд.</p>
-                </article>
-                <article class="fact-card">
-                    <div class="fact-number">06</div>
-                    <h3>Переводы денег в чате</h3>
-                    <p>Деньги можно отправить прямо в диалоге через СБП, не копируя реквизиты. Но только людям 
-                       из своих контактов.</p>
-                </article>
-                <article class="fact-card">
-                    <div class="fact-number">07</div>
-                    <h3>Больше 300 инженеров</h3>
-                    <p>В команде — бэкендеры на Go и Python, разработчики приложений на Swift (iPhone) и 
-                       Java (Android), а также веб-разработчики на TypeScript.</p>
-                </article>
-                <article class="fact-card">
-                    <div class="fact-number">08</div>
-                    <h3>«Сферум» внутри</h3>
-                    <p>Школьный сервис «Сферум» больше не отдельное приложение — чаты, домашние задания и 
-                       видеозвонки на уроках теперь встроены прямо в МАКС.</p>
-                </article>
-            </div>
-        </section>
-    </main>
+function startGame() {
+  score = 0; combo = 1; timeLeft = GAME_TIME;
+  scoreEl.textContent = 0; comboEl.textContent = 'Комбо ×1';
+  startScreen.style.display = 'none';
+  endScreen.style.display = 'none';
+  playing = true;
+  spawn();
+  gameTimer = setInterval(tick, 100);
+  spawnTimer = setInterval(spawn, SPAWN_MS);
+}
 
-    <footer class="footer">
-        <p>Сайт о мессенджере МАКС · Сделала Черемных Аделина, Псков</p>
-    </footer>
+function spawn() {
+  if (!playing) return;
+  const t = document.createElement('div');
+  const roll = Math.random();
+  if (roll < 0.12) { t.className = 'target bomb'; t.textContent = '💣'; }
+  else if (roll < 0.27) { t.className = 'target gold'; t.textContent = '⭐'; }
+  else { t.className = 'target'; t.textContent = '🐾'; }
+
+  const w = playfield.clientWidth, h = playfield.clientHeight;
+  t.style.left = Math.random() * (w - 80) + 'px';
+  t.style.top = Math.random() * (h - 80) + 'px';
+
+  t.addEventListener('pointerdown', e => {
+    e.stopPropagation();
+    if (!playing) return;
+    if (t.classList.contains('bomb')) {
+      addFloat(t, '-100', true);
+      score = Math.max(0, score - 100);
+      combo = 1;
+    } else if (t.classList.contains('gold')) {
+      addFloat(t, '+50');
+      score += 50 * combo;
+      combo = Math.min(combo + 1, 8);
+    } else {
+      addFloat(t, '+' + (10 * combo));
+      score += 10 * combo;
+      combo = Math.min(combo + 1, 8);
+    }
+    comboEl.textContent = 'Комбо ×' + combo;
+    comboEl.style.transform = 'scale(1.3)';
+    setTimeout(() => comboEl.style.transform = 'scale(1)', 120);
+    scoreEl.textContent = score;
+    t.remove();
+  });
+
+  playfield.appendChild(t);
+  setTimeout(() => t.remove(), TARGET_LIFE);
+}
+
+// промах по полю
+playfield.addEventListener('pointerdown', () => {
+  if (!playing) return;
+  score = Math.max(0, score - 20);
+  combo = 1;
+  scoreEl.textContent = score;
+  comboEl.textContent = 'Комбо ×1';
+  const f = document.createElement('div');
+  f.className = 'float-score bad';
+  f.textContent = '-20';
+  f.style.left = (playfield.clientWidth / 2 - 30) + 'px';
+  f.style.top = (playfield.clientHeight / 2 - 30) + 'px';
+  playfield.appendChild(f);
+  setTimeout(() => f.remove(), 800);
+});
+
+function addFloat(target, text, bad) {
+  const f = document.createElement('div');
+  f.className = 'float-score' + (bad ? ' bad' : '');
+  f.textContent = text;
+  f.style.left = target.style.left;
+  f.style.top = target.style.top;
+  playfield.appendChild(f);
+  setTimeout(() => f.remove(), 800);
+}
+
+function tick() {
+  timeLeft -= 0.1;
+  if (timeLeft <= 0) { timeLeft = 0; endGame(); }
+  timeEl.textContent = Math.ceil(timeLeft);
+  timefill.style.width = (timeLeft / GAME_TIME * 100) + '%';
+}
+
+function endGame() {
+  playing = false;
+  clearInterval(gameTimer);
+  clearInterval(spawnTimer);
+  playfield.querySelectorAll('.target').forEach(t => t.remove());
+  let msg = 'Ваш результат: <b>' + score + '</b> очков!';
+  if (score > record) {
+    record = score;
+    localStorage.setItem('tapMasterRecord', score);
+    msg += '<br>🎉 Новый рекорд!';
+    showRecord();
+  }
+  finalText.innerHTML = msg;
+  endScreen.style.display = 'flex';
+}
+
+document.getElementById('startBtn').addEventListener('click', startGame);
+document.getElementById('againBtn').addEventListener('click', startGame);
+</script>
 </body>
 </html>
